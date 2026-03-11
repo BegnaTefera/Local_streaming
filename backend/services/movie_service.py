@@ -123,32 +123,80 @@ class MovieService:
         pages = ceil(total / limit) if limit else 0
         return PaginatedMovies(items=items, page=page, limit=limit, total=total, pages=pages)
 
+    # async def search(self, q: str, page: int, limit: int) -> PaginatedMovies:
+    #     if page < 1 or limit < 1 or limit > 100:
+    #         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid pagination")
+    #     if not q.strip():
+    #         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Query is required")
+
+    #     query: dict[str, Any]
+    #     # Prefer $text if the index exists; fallback to regex.
+    #     query = {"$text": {"$search": q}}
+
+    #     skip = (page - 1) * limit
+    #     try:
+    #         total = await self.coll.count_documents(query)
+    #         cursor = (
+    #             self.coll.find(query, {"score": {"$meta": "textScore"}})
+    #             .sort([("score", {"$meta": "textScore"})])
+    #             .skip(skip)
+    #             .limit(limit)
+    #         )
+    #         items = [_to_public(d) async for d in cursor]
+    #     except Exception:
+    #         query = {"title": {"$regex": q, "$options": "i"}}
+    #         total = await self.coll.count_documents(query)
+    #         cursor = self.coll.find(query).sort("rating", -1).skip(skip).limit(limit)
+    #         items = [_to_public(d) async for d in cursor]
+
+    #     pages = ceil(total / limit) if limit else 0
+    #     return PaginatedMovies(items=items, page=page, limit=limit, total=total, pages=pages)
+    
     async def search(self, q: str, page: int, limit: int) -> PaginatedMovies:
         if page < 1 or limit < 1 or limit > 100:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid pagination")
+
         if not q.strip():
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Query is required")
 
-        query: dict[str, Any]
-        # Prefer $text if the index exists; fallback to regex.
-        query = {"$text": {"$search": q}}
-
         skip = (page - 1) * limit
+        keywords = q.split()
+
         try:
+            query = {
+                "$or": [
+                    {"$text": {"$search": q}},
+                    {"title": {"$regex": q, "$options": "i"}},
+                    {"genre": {"$regex": q, "$options": "i"}},
+                    {"overview": {"$regex": "|".join(keywords), "$options": "i"}}
+                ]
+            }
+
             total = await self.coll.count_documents(query)
+
             cursor = (
                 self.coll.find(query, {"score": {"$meta": "textScore"}})
-                .sort([("score", {"$meta": "textScore"})])
+                .sort([("score", {"$meta": "textScore"}), ("rating", -1)])
                 .skip(skip)
                 .limit(limit)
             )
+
             items = [_to_public(d) async for d in cursor]
+
         except Exception:
             query = {"title": {"$regex": q, "$options": "i"}}
             total = await self.coll.count_documents(query)
+
             cursor = self.coll.find(query).sort("rating", -1).skip(skip).limit(limit)
+
             items = [_to_public(d) async for d in cursor]
 
         pages = ceil(total / limit) if limit else 0
-        return PaginatedMovies(items=items, page=page, limit=limit, total=total, pages=pages)
 
+        return PaginatedMovies(
+            items=items,
+            page=page,
+            limit=limit,
+            total=total,
+            pages=pages
+        )

@@ -24,7 +24,7 @@ export function Props({
         fill
         sizes="140px"
         className="rounded-lg object-cover"
-        loading="eager"
+        loading="lazy"
         unoptimized
       />
 

@@ -32,6 +32,7 @@ class MoviePublic(BaseModel):
 
 class PaginatedMovies(BaseModel):
     items: list[MoviePublic]
+    # related: list[MoviePublic] = []   # default empty so old callers don't break
     page: int
     limit: int
     total: int

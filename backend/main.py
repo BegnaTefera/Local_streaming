@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 
 from fastapi import FastAPI
@@ -44,6 +45,7 @@ def create_app() -> FastAPI:
     async def _startup():
         await connect_to_mongo()
         await ensure_indexes()
+
 
     @app.on_event("shutdown")
     async def _shutdown():
